@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Protezione indicizzazione e privacy del link dedicato al Super Admin -->
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Accesso Riservato Super Admin – Il Tuo Catalogo</title>
+
+  <!-- Tailwind CSS & Supabase JS SDK v2 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Configurazione Design Tokens iOS Light -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'Helvetica Neue', 'sans-serif'],
+          },
+          colors: {
+            ios: {
+              bg: '#F2F2F7',
+              card: '#FFFFFF',
+              sep: '#E5E5EA',
+              hairline: '#D1D1D6',
+              ink: '#1C1C1E',
+              muted: '#636366',
+              blue: '#007AFF',
+              blueDark: '#0056CC',
+              green: '#34C759',
+              greenDark: '#248A3D',
+              orange: '#FF9500',
+              red: '#FF3B30'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Foglio di stile dedicato -->
+  <link rel="stylesheet" href="css/super-admin.css" />
+</head>
+<body class="bg-ios-bg text-ios-ink min-h-dvh antialiased">
+
+  <!-- =======================================================================
+       1. ACCESSO RISERVATO SUPER ADMIN (SCHERMATA PRIVATA DI BLOCCO)
+  ======================================================================== -->
+  <section id="sa-auth-gate" class="min-h-dvh flex items-center justify-center px-4 py-8">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-ios-sep p-6 space-y-4 shadow-sm">
+      <div class="text-center space-y-1.5">
+        <div class="w-14 h-14 rounded-3xl bg-ios-ink text-white flex items-center justify-center mx-auto font-black text-lg shadow-sm">
+          SA
+        </div>
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-red-50 text-ios-red px-2.5 py-0.5 rounded-full border border-red-200">
+          Area Privata Riservata
+        </span>
+        <h1 class="text-xl font-black text-ios-ink">Console il tuo Catalogo </h1>
+        <p class="text-xs text-ios-muted">
+          Link riservato esclusivamente all'amministratore di piattaforma.
+        </p>
+      </div>
+
+      <div id="sa-login-error" class="hidden rounded-2xl bg-red-50 border border-red-200 p-3 text-xs font-bold text-ios-red"></div>
+
+      <form onsubmit="handleSuperAdminLogin(event)" class="space-y-3">
+        <div>
+          <label for="sa-login-email" class="block text-xs font-bold text-ios-ink mb-1">Email*</label>
+          <input
+            id="sa-login-email"
+            type="email"
+            required
+            autocomplete="username"
+            placeholder="superadmin@iltuocatalogo.it"
+            class="w-full text-xs bg-ios-bg border border-ios-hairline rounded-2xl px-3.5 py-2.5 focus:outline-none focus:border-ios-blue"
+          />
+        </div>
+        <div>
+          <label for="sa-login-password" class="block text-xs font-bold text-ios-ink mb-1">Password *</label>
+          <input
+            id="sa-login-password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••••••"
+            class="w-full text-xs bg-ios-bg border border-ios-hairline rounded-2xl px-3.5 py-2.5 focus:outline-none focus:border-ios-blue"
+          />
+        </div>
+        <button
+          id="btn-sa-login"
+          type="submit"
+          class="w-full py-3 rounded-2xl bg-ios-ink hover:opacity-95 text-white text-xs font-extrabold transition"
+        >
+          Accedi
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       2. CONSOLE PRINCIPALE SUPER ADMIN (VISIBILE SOLO DOPO VERIFICA RUOLO)
+  ======================================================================== -->
+  <div id="sa-console-shell" class="hidden max-w-6xl mx-auto px-4 py-5 space-y-4">
+
+    <!-- Intestazione Super Admin -->
+    <header class="frosted-bar rounded-3xl border border-ios-sep p-4 sm:p-5 space-y-3 shadow-2xs">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider bg-blue-50 text-ios-blue px-2.5 py-0.5 rounded-full border border-blue-200">
+              Ruolo: super_admin
+            </span>
+            <span id="sa-session-email-badge" class="text-[11px] font-semibold text-ios-muted">
+              Link Privato • Connesso a Supabase
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-ios-ink mt-1">
+            Il Tuo Catalogo — Pannello Super Admin
+          </h1>
+          <p class="text-xs text-ios-muted mt-0.5">
+            Gestione agenzie, cataloghi e singoli prodotti, team agenti/magazzino, tracciamento condivisioni e statistiche ordini live.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            id="btn-sa-refresh"
+            type="button"
+            onclick="refreshAllFromSupabase(this)"
+            class="px-3.5 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 active:scale-[0.99] text-ios-blue border border-blue-200 text-xs font-extrabold transition"
+          >
+            Aggiorna dati
+          </button>
+          <button
+            type="button"
+            onclick="logoutSuperAdminConsole()"
+            class="px-3.5 py-2 rounded-2xl bg-ios-bg hover:bg-red-50 text-ios-red border border-ios-hairline text-xs font-extrabold transition"
+          >
+            Esci
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigazione Principale -->
+    <nav class="bg-[#E5E5EA] p-1 rounded-2xl grid grid-cols-3 gap-1">
+      <button
+        type="button"
+        data-tab="agencies"
+        onclick="switchTab('agencies')"
+        class="sa-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold transition bg-white text-ios-ink shadow-2xs"
+      >
+        Agenzie
+      </button>
+      <button
+        type="button"
+        data-tab="staff"
+        onclick="switchTab('staff')"
+        class="sa-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold transition text-ios-muted hover:text-ios-ink"
+      >
+        Agenti &amp; Magazzino
+      </button>
+      <button
+        type="button"
+        data-tab="stats"
+        onclick="switchTab('stats')"
+        class="sa-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold transition text-ios-muted hover:text-ios-ink"
+      >
+        Statistiche &amp; Ordini
+      </button>
+    </nav>
+
+    <!-- Contenitori Sezioni -->
+    <main id="panel-agencies" class="space-y-4"></main>
+    <main id="panel-staff" class="hidden space-y-4"></main>
+    <main id="panel-stats" class="hidden space-y-4"></main>
+  </div>
+
+  <!-- =======================================================================
+       3. MODALE MODIFICA ACCOUNT (AGENTE / MAGAZZINO)
+  ======================================================================== -->
+  <div id="modal-account-edit" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <form onsubmit="submitAccountEditModal(event)" class="bg-white w-full max-w-md rounded-3xl border border-ios-sep p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black text-ios-ink">Modifica Account</h2>
+        <button type="button" onclick="closeAccountEditModal()" class="text-xs font-bold text-ios-muted px-2 py-1">Chiudi</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label for="edit-acc-fullname" class="block font-bold text-ios-ink mb-1">Nome e Cognome *</label>
+          <input id="edit-acc-fullname" type="text" required class="w-full bg-ios-bg border border-ios-hairline rounded-xl px-3 py-2.5" />
+        </div>
+        <div>
+          <label for="edit-acc-email" class="block font-bold text-ios-ink mb-1">Email Accesso *</label>
+          <input id="edit-acc-email" type="email" required class="w-full bg-ios-bg border border-ios-hairline rounded-xl px-3 py-2.5" />
+        </div>
+        <div>
+          <label for="edit-acc-password" class="block font-bold text-ios-ink mb-1">Nuova Password (opzionale)</label>
+          <input id="edit-acc-password" type="password" minlength="8" placeholder="Lascia vuoto per mantenere l'attuale" class="w-full bg-ios-bg border border-ios-hairline rounded-xl px-3 py-2.5" />
+        </div>
+        <label class="flex items-center gap-2 pt-1 font-bold text-ios-ink cursor-pointer">
+          <input id="edit-acc-active" type="checkbox" class="w-4 h-4 accent-ios-blue" />
+          <span>Account attivo (<code class="font-mono">is_active</code>)</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeAccountEditModal()" class="px-4 py-2.5 rounded-2xl bg-ios-bg text-xs font-bold text-ios-ink border border-ios-hairline">Annulla</button>
+        <button id="btn-save-account" type="submit" class="px-4 py-2.5 rounded-2xl bg-ios-blue text-white text-xs font-extrabold">Salva Modifiche</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =======================================================================
+       4. MODALE DI SICUREZZA CONFERMA CANCELLAZIONE
+  ======================================================================== -->
+  <div id="modal-delete-confirm" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl border border-ios-sep p-5 space-y-4 text-center shadow-xl">
+      <div class="w-12 h-12 rounded-2xl bg-red-50 text-ios-red flex items-center justify-center mx-auto font-black text-lg">
+        !
+      </div>
+      <div class="space-y-1">
+        <h3 class="text-base font-black text-ios-ink">Sei sicuro di voler cancellare?</h3>
+        <p id="delete-confirm-message" class="text-xs text-ios-muted">Questa operazione eliminerà definitivamente l'elemento selezionato.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeDeleteConfirmModal()" class="py-2.5 rounded-2xl bg-ios-bg hover:bg-slate-200 text-ios-ink font-extrabold text-xs border border-ios-hairline">
+          No, annulla
+        </button>
+        <button id="btn-confirm-delete" type="button" onclick="executeConfirmedDelete()" class="py-2.5 rounded-2xl bg-ios-red hover:opacity-95 text-white font-extrabold text-xs">
+          Sì, cancella
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifiche -->
+  <div id="toast-box" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-ios-ink text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg text-center max-w-[90vw]"></div>
+
+  <!-- Script applicativo dedicato -->
+  <script src="js/super-admin.js"></script>
+</body>
+</html>
